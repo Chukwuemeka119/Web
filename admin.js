@@ -6,10 +6,16 @@ if(!F)say("Firebase unavailable.");
 else F.onAuthStateChanged(F.auth,async u=>{
   me=u;$("out").hidden=!u;
   if(!u){$("login").hidden=false;$("panel").hidden=true;return}
-  try{const a=await F.getDoc(F.doc(F.db,"admins",u.uid));
-    if(!a.exists()){say("This account is not an admin. Add its UID to the “admins” collection (see README).");$("login").hidden=false;$("panel").hidden=true;return}
+  say("Signed in. Checking admin access…");
+  try{
+    const a=await Promise.race([F.getDoc(F.doc(F.db,"admins",u.uid)),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),10000))]);
+    if(!a.exists()){say(`Signed in as ${u.email}, but this account is not an admin yet. In Firestore create collection "admins" with document ID: ${u.uid}`);console.log("Admin UID:",u.uid);return}
     $("login").hidden=true;$("panel").hidden=false;load()}
-  catch(e){say(authMsg(e))}
+  catch(e){
+    say(e.code==="permission-denied"?"Firestore blocked the admin check. Deploy the rules: run  firebase deploy  from the project folder."
+      :e.code==="timeout"||e.code==="unavailable"?"Cannot reach Firestore. Make sure the Firestore database is created (Firebase console → Firestore Database → Create database) and you are online."
+      :authMsg(e));
+    console.error(e)}
 });
 $("go").onclick=async()=>{if(!F)return;try{say("Signing in…");await F.signInWithEmailAndPassword(F.auth,$("email").value.trim(),$("password").value)}catch(e){say(authMsg(e))}};
 $("out").onclick=()=>F.signOut(F.auth);
