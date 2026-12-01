@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn(){ return request.auth != null; }
+  // Admins are created by hand in the console: collection "admins", document id = the admin's UID.
+  function isAdmin(){ return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+  // Sanity box around Gidan Kwano (generous) to reject obviously wrong coordinates.
+  function validCoords(d){ return d.latitude is number && d.longitude is number && d.latitude >= 9.45 && d.latitude <= 9.62 && d.longitude >= 6.35 && d.longitude <= 6.55; }
+  function validCat(d){ return d.category in ['academic','hostel','food','services','transport','other']; }
+  function validText(d){ return d.name is string && d.name.size() > 1 && d.name.size() <= 90 && (!('description' in d) || (d.description is string && d.description.size() <= 300)); }
+
+  match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
+
+  match /places/{id} {
+   allow read: if resource.data.status == "approved" || isAdmin();
+   allow create, update: if isAdmin() && request.resource.data.status == "approved" && request.resource.data.campusId == "gidan-kwano" && validText(request.resource.data) && validCat(request.resource.data) && validCoords(request.resource.data);
+   allow delete: if isAdmin();
+  }
+  match /placeSubmissions/{id} {
+   allow create: if signedIn() && request.resource.data.submittedBy == request.auth.uid && request.resource.data.status == "pending" && request.resource.data.campusId == "gidan-kwano" && request.resource.data.createdAt == request.time && request.resource.data.keys().hasOnly(['name','category','description','latitude','longitude','campusId','status','submittedBy','createdAt']) && validText(request.resource.data) && validCat(request.resource.data) && validCoords(request.resource.data);
+   allow read: if signedIn() && (resource.data.submittedBy == request.auth.uid || isAdmin());
+   allow update: if isAdmin() && request.resource.data.status in ['approved','rejected'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt']);
+   allow delete: if false;
+  }
+ }
+}
