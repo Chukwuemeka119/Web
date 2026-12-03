@@ -1,28 +1,23 @@
-# FUTMINNA Map — all files in one folder
+# FUTMINNA Map
 
-Every website asset is in this same folder. There are no `css`, `js`, `public`, or `vendor` subfolders.
+Student-powered campus map for Gidan Kwano — Leaflet + OpenStreetMap, Firebase Auth + Firestore, moderated submissions, purple UI. Everything lives in this one folder (no subfolders, no build step): `index.html`, `style.css`, `app.js`, `firebase-config.js`, `leaflet.js`, `leaflet.css`, `favicon.svg`, plus the Firebase files.
 
-## Main files
-- `index.html` — campus map
-- `admin.html` — admin review page
-- `style.css` — website styles
-- `app.js` — map and student contribution logic
-- `admin.js` — admin review logic
-- `firebase.js` and `firebase-config.js` — Firebase connection
-- `leaflet.js` and `leaflet.css` — map library
-- `leaflet-*.png` — Leaflet map control images
-- `firebase.json` — Firebase Hosting and Firestore deployment config
-- `firestore.rules` — Firestore security rules
+## Deploy (project `futminna-map-5ba63` is already set in `.firebaserc`)
+1. In the Firebase console: **Authentication → Sign-in method → enable Email/Password**, and create a **Firestore database** (production mode).
+2. `npm i -g firebase-tools && firebase login`
+3. From this folder: `firebase deploy` → live at https://futminna-map-5ba63.web.app (deploys the site **and** the security rules).
 
-## Run locally
-Start a local web server with this folder as its root. Open `/` for the map and `/admin.html` for the admin page. Do not open the HTML file directly with `file://`.
+## Admins
+- The owner (`michaelweb030@gmail.com`, set in `firestore.rules` → `isSuper()` and `OWNERS` in `app.js`) is always an admin. Just open `/admin.html` (or `/#admin`) and sign in with that account — no UID or console step.
+- To add another admin: they open the site and sign in once, then the owner opens `/#admin` → **Add an admin**, types their email, taps Add. Remove them with the Remove button.
+- To change the owner email(s), edit both places above and run `firebase deploy`.
 
-## Deploy
-Install Firebase CLI, sign in, then run these commands from this folder:
+## Flow
+Student signs in → submits place + GPS → saved to `placeSubmissions` as `pending` (hidden) → admin approves → copied to `places` and shown publicly.
 
-```bash
-firebase login
-firebase deploy
-```
-
-Check that `firebase.json` points Hosting to `.` before deploying.
+## Notes
+- Rules reject non-campus coordinates (box ≈ 9.45–9.62°N, 6.35–6.55°E), bad categories, extra fields, and anyone but admins publishing. Adjust in `firestore.rules`.
+- Firebase web config is public by design; protection comes from the rules. Optional hardening: enable App Check and restrict the API key to your domains.
+- OpenStreetMap's public tiles have a usage policy; for heavy traffic use a tile provider: https://operations.osmfoundation.org/policies/tiles/
+- The campus start point is approximate; no buildings/paths are invented. Verify in the field.
+- Local test: `npx serve .` (needs http, not file://).

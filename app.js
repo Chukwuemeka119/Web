@@ -1,4 +1,22 @@
-import {fb,configured,esc,CATS,authMsg} from "./firebase.js";
+import {firebaseConfig} from "./firebase-config.js";
+
+// Lazy Firebase loader: the map keeps working even if Firebase fails to load.
+import {firebaseConfig as c} from "./firebase-config.js";
+const B="https://www.gstatic.com/firebasejs/10.12.2/";
+let p;
+const configured=()=>!/PASTE/.test(c.apiKey+c.projectId);
+function fb(){
+  if(!configured()) return Promise.resolve(null);
+  return p??=(async()=>{
+    const [a,au,fs]=await Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]);
+    const app=a.initializeApp(c);
+    return {auth:au.getAuth(app),db:fs.getFirestore(app),...au,...fs};
+  })().catch(e=>{console.error("Firebase failed to load",e);return null});
+}
+const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const CATS={academic:["Academic","🎓"],hostel:["Hostels","🏠"],food:["Food","🍴"],services:["Services","🏛"],transport:["Transport","🚌"],other:["Other","📍"]};
+function authMsg(e){return ({"auth/email-already-in-use":"Account exists. Please sign in.","auth/invalid-credential":"Email or password is incorrect.","auth/weak-password":"Use at least 6 characters.","auth/invalid-email":"Enter a valid email.","auth/too-many-requests":"Too many attempts. Try again later.","auth/network-request-failed":"Network problem. Check your connection."})[e.code]||e.message}
+
 const $=id=>document.getElementById(id);
 const CENTER=[9.53101,6.44690]; // approximate reference; verify in the field
 const map=L.map("map").setView(CENTER,15);
@@ -34,7 +52,7 @@ async function loadPlaces(){
   if(!configured()){$("count").textContent="Firebase not connected";return}
   F=await fb();
   if(!F){$("count").textContent="Offline — map only";return}
-  F.onAuthStateChanged(F.auth,u=>{user=u;$("signedout").hidden=!!u;$("signedin").hidden=!u;$("who").textContent=u?.email||""});
+  F.onAuthStateChanged(F.auth,u=>{user=u;if(u?.email)F.setDoc(F.doc(F.db,"users",u.uid),{email:u.email.toLowerCase(),updatedAt:F.serverTimestamp()}).catch(()=>{});$("signedout").hidden=!!u;$("signedin").hidden=!u;$("who").textContent=u?.email||""});
   loadPlaces();
 })();
 $("open").onclick=()=>$("modal").showModal();$("close").onclick=()=>$("modal").close();
@@ -43,7 +61,7 @@ const need=()=>{if(!F){msg("Connection to Firebase unavailable. Try again later.
 const cred=()=>[$("email").value.trim(),$("password").value];
 $("signup").onclick=async()=>{if(!need())return;try{await F.createUserWithEmailAndPassword(F.auth,...cred());msg("Account created. You can now submit a place.")}catch(e){msg(authMsg(e),true)}};
 $("login").onclick=async()=>{if(!need())return;try{await F.signInWithEmailAndPassword(F.auth,...cred());msg("Signed in. You can submit a place.")}catch(e){msg(authMsg(e),true)}};
-$("reset").onclick=async()=>{if(!need())return;const em=$("email").value.trim();if(!em)return msg("Enter your email first.",true);try{await F.sendPasswordResetEmail(F.auth,em);msg("Password reset email sent.")}catch(e){msg(authMsg(e),true)}};
+$("forgot").onclick=async()=>{if(!need())return;const em=$("email").value.trim();if(!em)return msg("Enter your email first.",true);try{await F.sendPasswordResetEmail(F.auth,em);msg("Password reset email sent.")}catch(e){msg(authMsg(e),true)}};
 $("logout").onclick=()=>F?.signOut(F.auth);
 $("gps").onclick=()=>{
   if(!navigator.geolocation)return $("gpsstatus").textContent="GPS unavailable in this browser.";
@@ -69,3 +87,71 @@ $("locate").onclick=()=>{
   if(!navigator.geolocation)return alert("Location is not supported.");
   navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];map.setView(ll,18);L.circleMarker(ll,{radius:8,color:"#fff",weight:3,fillColor:"#6d28d9",fillOpacity:1}).addTo(map).bindPopup("Your current location").openPopup()},()=>alert("Location unavailable. Check browser permission."),{enableHighAccuracy:true,timeout:12000});
 };
+
+const OWNERS=["michaelweb030@gmail.com"]; // keep in sync with isSuper() in firestore.rules
+let adminInit=false;
+async function initAdmin(){
+if(adminInit)return;adminInit=true;
+const $=id=>document.getElementById(id);let F,me;
+const say=t=>$("a-msg").textContent=t;
+const isOwner=()=>OWNERS.includes((me?.email||"").toLowerCase());
+F=await fb();
+if(!F){say("Firebase unavailable.");return}
+F.onAuthStateChanged(F.auth,async u=>{
+  me=u;$("a-out").hidden=!u;
+  if(!u){$("a-login").hidden=false;$("a-panel").hidden=true;return}
+  say("Signed in. Checking admin access…");
+  try{
+    await Promise.race([F.getDocs(F.collection(F.db,"admins")),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),10000))]);
+    $("a-login").hidden=true;$("a-panel").hidden=false;$("a-owner").hidden=!isOwner();load()}
+  catch(e){
+    $("a-login").hidden=false;$("a-panel").hidden=true;
+    say(e.code==="permission-denied"?`Signed in as ${u.email}, but this account is not an admin. Ask the owner to add you, or deploy the latest rules with: firebase deploy`
+      :e.code==="timeout"||e.code==="unavailable"?"Cannot reach Firestore. Make sure the Firestore database is created and you are online."
+      :authMsg(e));
+    console.error(e)}
+});
+$("a-go").onclick=async()=>{try{say("Signing in…");await F.signInWithEmailAndPassword(F.auth,$("a-email").value.trim(),$("a-password").value)}catch(e){say(authMsg(e))}};
+$("a-out").onclick=()=>F.signOut(F.auth);
+const card=(p,btns)=>`<div class="row"><div><b>${(CATS[p.category]||CATS.other)[1]} ${esc(p.name)}</b><p>${esc(p.description)||"No description"}</p><p>${p.latitude}, ${p.longitude} · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${p.latitude}&mlon=${p.longitude}#map=19/${p.latitude}/${p.longitude}">view on map</a></p></div><div class="btns">${btns}</div></div>`;
+async function loadAdmins(){
+  const s=await F.getDocs(F.collection(F.db,"admins"));
+  $("a-admins").innerHTML=s.docs.length?s.docs.map(d=>{const x=d.data();return `<div class="row"><div><b>${esc(x.email||"(no email)")}</b><p>${esc(d.id)}</p></div>${isOwner()?`<div class="btns"><button class="no" data-a="deladmin" data-id="${d.id}">Remove</button></div>`:""}</div>`}).join(""):'<p class="muted">No extra admins yet. The owner account always has access.</p>';
+}
+async function load(){
+  const sub=await F.getDocs(F.query(F.collection(F.db,"placeSubmissions"),F.where("status","==","pending")));
+  const rows=sub.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt?.seconds||0)-(b.createdAt?.seconds||0));
+  $("a-pending").innerHTML=rows.length?rows.map(p=>card(p,`<button class="ok" data-a="approve" data-id="${p.id}">Approve</button><button class="no" data-a="reject" data-id="${p.id}">Reject</button>`)).join(""):'<p class="muted">Nothing waiting for review.</p>';
+  $("a-pending")._rows=Object.fromEntries(rows.map(r=>[r.id,r]));
+  const pl=await F.getDocs(F.query(F.collection(F.db,"places"),F.where("campusId","==","gidan-kwano")));
+  $("a-live").innerHTML=pl.docs.length?pl.docs.map(d=>card(d.data(),`<button class="no" data-a="remove" data-id="${d.id}">Remove</button>`)).join(""):'<p class="muted">No published places yet.</p>';
+  loadAdmins();
+}
+$("a-addbtn").onclick=async()=>{
+  const em=$("a-newadmin").value.trim().toLowerCase(),m=$("a-adminmsg");
+  if(!em){m.textContent="Enter an email.";return}
+  try{m.textContent="Looking up…";
+    const r=await F.getDocs(F.query(F.collection(F.db,"users"),F.where("email","==",em)));
+    if(r.empty){m.textContent="No account found for that email. They must open the site and sign in (or create an account) once first.";return}
+    await F.setDoc(F.doc(F.db,"admins",r.docs[0].id),{email:em,role:"admin",addedBy:me.uid,addedAt:F.serverTimestamp()});
+    m.textContent=em+" is now an admin.";$("a-newadmin").value="";loadAdmins()}
+  catch(e){m.textContent=e.code==="permission-denied"?"Only the owner can add admins.":authMsg(e)}
+};
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]");if(!b||$("a-panel").hidden)return;const id=b.dataset.id,a=b.dataset.a;b.disabled=true;
+  try{
+    const sref=F.doc(F.db,"placeSubmissions",id);
+    if(a==="approve"){const p=$("a-pending")._rows[id],w=F.writeBatch(F.db);
+      w.set(F.doc(F.db,"places",id),{name:p.name,category:p.category,description:p.description||"",latitude:p.latitude,longitude:p.longitude,campusId:"gidan-kwano",status:"approved",approvedBy:me.uid,approvedAt:F.serverTimestamp()});
+      w.update(sref,{status:"approved",reviewedBy:me.uid,reviewedAt:F.serverTimestamp()});await w.commit()}
+    else if(a==="reject"){await F.updateDoc(sref,{status:"rejected",reviewedBy:me.uid,reviewedAt:F.serverTimestamp()})}
+    else if(a==="remove"&&confirm("Remove this place from the public map?")){await F.deleteDoc(F.doc(F.db,"places",id))}
+    else if(a==="deladmin"&&confirm("Remove this admin?")){await F.deleteDoc(F.doc(F.db,"admins",id))}
+    load()}
+  catch(err){alert(err.message);b.disabled=false}
+});
+}
+
+function route(){const a=location.hash==="#admin";document.getElementById("pubview").hidden=a;document.getElementById("adminview").hidden=!a;
+document.title=a?"FUTMINNA Map — Admin review":"FUTMINNA Map — Gidan Kwano Campus Guide";if(a)initAdmin();else map.invalidateSize()}
+addEventListener("hashchange",route);route();

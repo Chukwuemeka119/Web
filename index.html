@@ -1,13 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#2d1260"><meta name="description" content="Student-powered campus directory and map for FUTMINNA Gidan Kwano.">
-<title>FUTMINNA Map — Gidan Kwano Campus Guide</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
+<title>FUTMINNA Map — Gidan Kwano Campus Guide</title><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"></head><body>
+<div id="pubview">
 <a class="skip" href="#map">Skip to map</a>
 <header><a class="brand" href="./"><b>F</b><span>FUTMINNA <i>MAP</i><small>GIDAN KWANO CAMPUS GUIDE</small></span></a><div class="hbtns"><button id="open" class="cta">＋ Contribute</button></div></header>
 <main><section class="intro"><small>● STUDENT-POWERED CAMPUS DIRECTORY</small><h1>Find your way<br><em>around campus.</em></h1><p>Explore Gidan Kwano and help build a more useful map for every FUTMINNA student.</p></section>
 <section class="mapbox"><div class="tools"><input id="search" type="search" placeholder="Search approved places…" aria-label="Search places"><button id="locate" title="Show my location" aria-label="Show my location">◎</button></div><div id="map" role="application" aria-label="Campus map"></div><p class="note">● Map data is collected and verified by students. © OpenStreetMap contributors.</p></section>
 <section class="discover"><small>DISCOVER</small><h2>Explore by category</h2><nav id="cats" aria-label="Categories"></nav><div class="listhead"><h2>Mapped places</h2><small id="count">Loading…</small></div><div id="places"><p class="empty">Your campus map starts here. Approved places appear as students add and verify locations.</p></div></section></main>
-<footer><b>FUTMINNA MAP</b><span>Built with the campus community · <a href="admin.html">Admin</a></span></footer>
+<footer><b>FUTMINNA MAP</b><span>Built with the campus community · <a href="#admin">Admin</a></span></footer>
 <dialog id="modal"><div class="modalhead"><div><small>COMMUNITY MAPPING</small><h2>Add a campus place</h2></div><button id="close" aria-label="Close">×</button></div>
 <p class="muted">Submit a real, publicly accessible place. It is reviewed before appearing on the map.</p>
 <form id="form"><label>Place name<input id="name" required maxlength="90" placeholder="e.g. Main Library"></label>
@@ -16,8 +17,15 @@
 <div class="coords"><label>Latitude<input id="lat" type="number" step="any" required></label><label>Longitude<input id="lng" type="number" step="any" required></label></div>
 <button type="button" class="secondary" id="gps">◎ Capture GPS coordinates</button><p id="gpsstatus" class="muted">Stand at the public entrance before capturing coordinates.</p><hr>
 <div id="signedout"><label>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label><label>Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
-<div class="auth"><button type="button" id="signup">Create student account</button><button type="button" id="login">Sign in</button><button type="button" id="reset">Forgot password?</button></div></div>
+<div class="auth"><button type="button" id="signup">Create student account</button><button type="button" id="login">Sign in</button><button type="button" id="forgot">Forgot password?</button></div></div>
 <div id="signedin" hidden><p class="who">Signed in as <b id="who"></b> · <button type="button" id="logout" class="link">Sign out</button></p></div>
 <button class="submit" id="submit" type="submit">Submit for review</button><p id="status" role="status"></p></form>
 <p class="privacy">Only map public campus places. Do not submit private homes or personal locations. GPS access requires your permission.</p></dialog>
-<script src="leaflet.js"></script><script type="module" src="app.js"></script></body></html>
+</div>
+<div id="adminview" hidden>
+<header><a class="brand" href="#"><b>F</b><span>FUTMINNA <i>MAP</i><small>ADMIN REVIEW</small></span></a><div class="hbtns"><button id="a-out" class="cta" hidden>Sign out</button></div></header>
+<main class="abox"><section id="a-login" class="discover"><h2>Admin sign in</h2><label>Email<input id="a-email" type="email" autocomplete="email"></label><label>Password<input id="a-password" type="password" autocomplete="current-password"></label><button class="submit" id="a-go">Sign in</button><p id="a-msg" class="muted" role="status"></p></section>
+<section id="a-panel" hidden><div class="discover"><h2>Pending submissions</h2><div id="a-pending"></div></div><div class="discover" style="margin-top:20px"><h2>Published places</h2><div id="a-live"></div></div><div class="discover" style="margin-top:20px"><h2>Admins</h2><div id="a-admins"></div><div id="a-owner" hidden><h3 class="subh">Add an admin</h3><p class="muted">They must open the site and sign in once, then enter the email they use here.</p><div class="addrow"><input id="a-newadmin" type="email" placeholder="person@example.com" aria-label="New admin email"><button class="submit" id="a-addbtn" type="button">Add</button></div><p id="a-adminmsg" class="muted" role="status"></p></div></div></section></main>
+</div>
+<script src="leaflet.js"></script>
+<script type="module" src="app.js"></script></body></html>
