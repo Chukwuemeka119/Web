@@ -2,14 +2,25 @@ rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
   function signedIn(){ return request.auth != null; }
-  // Admins are created by hand in the console: collection "admins", document id = the admin's UID.
-  function isAdmin(){ return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+  // OWNER: always an admin, can add/remove other admins from the /#admin page. Keep in sync with OWNERS in app.js.
+  function isSuper(){ return signedIn() && request.auth.token.email.lower() in ['michaelweb030@gmail.com']; }
+  function isAdmin(){ return isSuper() || (signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
   // Sanity box around Gidan Kwano (generous) to reject obviously wrong coordinates.
   function validCoords(d){ return d.latitude is number && d.longitude is number && d.latitude >= 9.45 && d.latitude <= 9.62 && d.longitude >= 6.35 && d.longitude <= 6.55; }
   function validCat(d){ return d.category in ['academic','hostel','food','services','transport','other']; }
   function validText(d){ return d.name is string && d.name.size() > 1 && d.name.size() <= 90 && (!('description' in d) || (d.description is string && d.description.size() <= 300)); }
 
-  match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
+  match /admins/{uid} {
+   allow read: if isAdmin();
+   allow create, update: if isSuper() && request.resource.data.role == 'admin' && request.resource.data.keys().hasOnly(['email','role','addedBy','addedAt']);
+   allow delete: if isSuper();
+  }
+  // Every signed-in user records their own email so the owner can promote them by email.
+  match /users/{uid} {
+   allow read: if isAdmin();
+   allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['email','updatedAt']) && request.resource.data.email == request.auth.token.email.lower();
+   allow delete: if false;
+  }
 
   match /places/{id} {
    allow read: if resource.data.status == "approved" || isAdmin();

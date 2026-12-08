@@ -21,3 +21,8 @@ Student signs in → submits place + GPS → saved to `placeSubmissions` as `pen
 - OpenStreetMap's public tiles have a usage policy; for heavy traffic use a tile provider: https://operations.osmfoundation.org/policies/tiles/
 - The campus start point is approximate; no buildings/paths are invented. Verify in the field.
 - Local test: `npx serve .` (needs http, not file://).
+
+## Extras
+- **Pick on map**: contributors can tap/drag a pin for an exact spot (GPS indoors can be 50–100 m off).
+- **Your submissions**: contributors see pending / approved / rejected status.
+- **Installable + offline shell**: `manifest.webmanifest`, `sw.js`, icons (network-first, so updates show immediately when online).

@@ -23,7 +23,7 @@ const map=L.map("map").setView(CENTER,15);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const pin=(k,e)=>L.divIcon({className:"",html:`<div class="pin pin-${k}"><span>${e}</span></div>`,iconSize:[34,34],iconAnchor:[17,34],popupAnchor:[0,-30]});
 L.marker(CENTER,{icon:pin("ref","🏫")}).addTo(map).bindPopup("<b>Gidan Kwano Campus</b><br>Approximate starting reference. Verify landmarks during survey.");
-let F=null,user=null,places=[],markers=[],cat="all";
+let F=null,user=null,places=[],markers=[],cat="all",pickM=null,picking=false,pv=["",""];
 $("cats").innerHTML=`<button class="active" data-cat="all">All places</button>`+Object.entries(CATS).map(([k,v])=>`<button data-cat="${k}">${v[1]} ${v[0]}</button>`).join("");
 $("category").innerHTML=`<option value="">Choose category</option>`+Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v[1]} ${v[0]}</option>`).join("");
 const msg=(t,e=false)=>{$("status").textContent=t;$("status").className=e?"err":""};
@@ -52,7 +52,7 @@ async function loadPlaces(){
   if(!configured()){$("count").textContent="Firebase not connected";return}
   F=await fb();
   if(!F){$("count").textContent="Offline — map only";return}
-  F.onAuthStateChanged(F.auth,u=>{user=u;if(u?.email)F.setDoc(F.doc(F.db,"users",u.uid),{email:u.email.toLowerCase(),updatedAt:F.serverTimestamp()}).catch(()=>{});$("signedout").hidden=!!u;$("signedin").hidden=!u;$("who").textContent=u?.email||""});
+  F.onAuthStateChanged(F.auth,u=>{user=u;if(u?.email)F.setDoc(F.doc(F.db,"users",u.uid),{email:u.email.toLowerCase(),updatedAt:F.serverTimestamp()}).catch(()=>{});$("signedout").hidden=!!u;$("signedin").hidden=!u;$("who").textContent=u?.email||"";$("mine").hidden=!u;if(u)loadMine()});
   loadPlaces();
 })();
 $("open").onclick=()=>$("modal").showModal();$("close").onclick=()=>$("modal").close();
@@ -66,7 +66,7 @@ $("logout").onclick=()=>F?.signOut(F.auth);
 $("gps").onclick=()=>{
   if(!navigator.geolocation)return $("gpsstatus").textContent="GPS unavailable in this browser.";
   $("gpsstatus").textContent="Requesting permission…";
-  navigator.geolocation.getCurrentPosition(p=>{$("lat").value=p.coords.latitude.toFixed(7);$("lng").value=p.coords.longitude.toFixed(7);$("gpsstatus").textContent="GPS captured; accuracy about "+Math.round(p.coords.accuracy)+" metres. Retry outdoors if accuracy is poor."},
+  navigator.geolocation.getCurrentPosition(p=>{$("lat").value=p.coords.latitude.toFixed(7);$("lng").value=p.coords.longitude.toFixed(7);$("gpsstatus").textContent="GPS captured; accuracy about "+Math.round(p.coords.accuracy)+" metres."+(p.coords.accuracy>40?" That is rough — tap “Pick on map” to set the exact spot.":"")},
   ()=>{$("gpsstatus").textContent="Could not get GPS. Check permission and try outdoors."},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 };
 $("form").onsubmit=async e=>{
@@ -77,10 +77,37 @@ $("form").onsubmit=async e=>{
   if(dup&&!confirm(`“${dup.name}” is already mapped within 30 m. Submit anyway?`))return;
   try{$("submit").disabled=true;
     await F.addDoc(F.collection(F.db,"placeSubmissions"),{name,category:$("category").value,description:$("description").value.trim(),latitude:lat,longitude:lng,campusId:"gidan-kwano",status:"pending",submittedBy:user.uid,createdAt:F.serverTimestamp()});
-    msg("Submitted. It stays hidden until an admin verifies it.");$("form").reset()}
+    msg("Submitted. It stays hidden until an admin verifies it.");$("form").reset();loadMine()}
   catch(err){msg(err.code==="permission-denied"?"Not allowed: check the coordinates are on campus and fields are valid.":authMsg(err),true)}
   finally{$("submit").disabled=false}
 };
+
+// ---- My submissions (status feedback for contributors)
+async function loadMine(){
+  if(!F||!user)return;
+  try{const s=await F.getDocs(F.query(F.collection(F.db,"placeSubmissions"),F.where("submittedBy","==",user.uid)));
+    const rows=s.docs.map(d=>d.data()).sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));
+    $("minelist").innerHTML=rows.length?rows.map(r=>`<div class="mine"><span>${esc(r.name)}</span><b class="st st-${esc(r.status)}">${esc(r.status)}</b></div>`).join(""):'<p class="muted">Nothing submitted yet.</p>'}
+  catch(e){console.warn(e)}
+}
+// ---- Pick a precise spot by tapping the map (GPS indoors is often 50-100 m off)
+const setPick=ll=>{$("lat").value=ll.lat.toFixed(7);$("lng").value=ll.lng.toFixed(7)};
+$("pick").onclick=()=>{
+  pv=[$("lat").value,$("lng").value];$("modal").close();picking=true;$("pickbar").hidden=false;
+  const la=parseFloat(pv[0]),ln=parseFloat(pv[1]),start=Number.isFinite(la)&&Number.isFinite(ln)?L.latLng(la,ln):map.getCenter();
+  if(pickM)map.removeLayer(pickM);
+  pickM=L.marker(start,{draggable:true,icon:pin("ref","📍"),zIndexOffset:1000}).addTo(map);
+  pickM.on("dragend",()=>setPick(pickM.getLatLng()));setPick(start);
+  map.setView(start,Math.max(map.getZoom(),17));$("map").scrollIntoView({behavior:"smooth",block:"center"});
+};
+map.on("click",e=>{if(picking&&pickM){pickM.setLatLng(e.latlng);setPick(e.latlng)}});
+function endPick(){picking=false;$("pickbar").hidden=true;if(pickM){map.removeLayer(pickM);pickM=null}$("modal").showModal()}
+$("pickdone").onclick=()=>{$("gpsstatus").textContent="Spot chosen on the map.";endPick()};
+$("pickcancel").onclick=()=>{$("lat").value=pv[0];$("lng").value=pv[1];endPick()};
+// ---- Install as an app + offline shell
+let dp;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("install").hidden=false});
+$("install").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$("install").hidden=true};
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 $("search").oninput=render;
 $("cats").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;cat=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("active",x===b));render()};
 $("locate").onclick=()=>{
