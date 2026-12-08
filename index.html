@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2d1260"><meta name="description" content="Student-powered campus directory and map for FUTMINNA Gidan Kwano.">
 <title>FUTMINNA Map — Gidan Kwano Campus Guide</title><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"></head><body>
@@ -7,9 +7,11 @@
 <header><a class="brand" href="./"><b>F</b><span>FUTMINNA <i>MAP</i><small>GIDAN KWANO CAMPUS GUIDE</small></span></a><div class="hbtns"><button id="install" class="cta" hidden>📲 Install</button><button id="open" class="cta">＋ Contribute</button></div></header>
 <main><section class="intro"><small>● STUDENT-POWERED CAMPUS DIRECTORY</small><h1>Find your way<br><em>around campus.</em></h1><p>Explore Gidan Kwano and help build a more useful map for every FUTMINNA student.</p></section>
 <section class="mapbox"><div class="tools"><input id="search" type="search" placeholder="Search approved places…" aria-label="Search places"><button id="locate" title="Show my location" aria-label="Show my location">◎</button></div><div id="map" role="application" aria-label="Campus map"></div><p class="note">● Map data is collected and verified by students. © OpenStreetMap contributors.</p></section>
+<section class="discover route"><small>WALKING ROUTES</small><h2>Plan a walk</h2><div class="routegrid"><label>From<select id="rfrom"></select></label><label>To<select id="rto"></select></label><div class="rbtns"><button id="rgo" class="submit" type="button">Show route</button><button id="rclear" class="secondary" type="button">Clear</button></div></div><p id="rinfo" class="muted" role="status">Pick two places to see distance and walking time.</p></section>
 <section class="discover"><small>DISCOVER</small><h2>Explore by category</h2><nav id="cats" aria-label="Categories"></nav><div class="listhead"><h2>Mapped places</h2><small id="count">Loading…</small></div><div id="places"><p class="empty">Your campus map starts here. Approved places appear as students add and verify locations.</p></div></section></main>
 <footer><b>FUTMINNA MAP</b><span>Built with the campus community · <a href="#admin">Admin</a></span></footer>
 <div id="pickbar" class="pickbar" hidden><span>Tap the map to place the pin, or drag it to adjust.</span><button id="pickdone" class="cta" type="button">Use this spot</button><button id="pickcancel" class="link2" type="button">Cancel</button></div>
+<div id="toast" class="toast" role="status" hidden></div>
 <dialog id="modal"><div class="modalhead"><div><small>COMMUNITY MAPPING</small><h2>Add a campus place</h2></div><button id="close" aria-label="Close">×</button></div>
 <p class="muted">Submit a real, publicly accessible place. It is reviewed before appearing on the map.</p>
 <form id="form"><label>Place name<input id="name" required maxlength="90" placeholder="e.g. Main Library"></label>

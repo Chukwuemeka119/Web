@@ -26,3 +26,7 @@ Student signs in → submits place + GPS → saved to `placeSubmissions` as `pen
 - **Pick on map**: contributors can tap/drag a pin for an exact spot (GPS indoors can be 50–100 m off).
 - **Your submissions**: contributors see pending / approved / rejected status.
 - **Installable + offline shell**: `manifest.webmanifest`, `sw.js`, icons (network-first, so updates show immediately when online).
+- **Offline**: the app opens offline, the last-loaded approved places are saved on the device, and map tiles you have already viewed are cached (up to ~300). Submitting and signing in still need internet.
+- **Share a place**: popups have Share (native share sheet or copy link) → `?place=ID` opens that place.
+- **Walking routes**: "Plan a walk" picks two places (or your location); uses OpenStreetMap foot routing, falls back to a straight-line estimate.
+- **Admin review**: edit name/category/description/pin before approving; rejection reasons are shown to the contributor. **Re-publish `firestore.rules` after updating** (reject reasons need the new rule).

@@ -30,7 +30,7 @@ service cloud.firestore {
   match /placeSubmissions/{id} {
    allow create: if signedIn() && request.resource.data.submittedBy == request.auth.uid && request.resource.data.status == "pending" && request.resource.data.campusId == "gidan-kwano" && request.resource.data.createdAt == request.time && request.resource.data.keys().hasOnly(['name','category','description','latitude','longitude','campusId','status','submittedBy','createdAt']) && validText(request.resource.data) && validCat(request.resource.data) && validCoords(request.resource.data);
    allow read: if signedIn() && (resource.data.submittedBy == request.auth.uid || isAdmin());
-   allow update: if isAdmin() && request.resource.data.status in ['approved','rejected'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt']);
+   allow update: if isAdmin() && request.resource.data.status in ['approved','rejected'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','reviewNote']) && (!('reviewNote' in request.resource.data) || (request.resource.data.reviewNote is string && request.resource.data.reviewNote.size() <= 200));
    allow delete: if false;
   }
  }
